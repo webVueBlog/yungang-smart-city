@@ -10,9 +10,11 @@ p.on("pageerror", (e) => errors.push(e.message));
 p.on("console", (m) => {
   if (m.type() === "error") errors.push(m.text());
 });
-await p.goto("http://127.0.0.1:5186");
+await p.goto(process.env.CITY_URL || "http://127.0.0.1:5186");
 await p.waitForTimeout(1600);
-await p.screenshot({ path: "preview.png" });
+await p.screenshot({
+  path: process.env.CITY_URL ? "/tmp/yg-live.png" : "preview.png",
+});
 await p.click(".pin", { timeout: 5000 });
 console.log(await p.innerText("article"));
 await p.click("nav button:nth-child(2)");
@@ -40,6 +42,19 @@ for (const i of [1, 2, 3, 4, 4, 5, 5, 6, 6])
 await p.click("nav button");
 await p.mouse.click(960, 490);
 assert.match(await p.innerText("article"), /楼层/);
+await p.click("article button");
+await p.click("#tour");
+assert.equal(await p.getAttribute("#tour", "aria-pressed"), "true");
+await p.waitForTimeout(900);
+await p.mouse.move(870, 650);
+await p.mouse.down();
+await p.mouse.move(900, 660);
+await p.mouse.up();
+assert.equal(await p.getAttribute("#tour", "aria-pressed"), "false");
+for (const state of ["false", "true"]) {
+  await p.click("#flows");
+  assert.equal(await p.getAttribute("#flows", "aria-pressed"), state);
+}
 assert.deepEqual(errors, []);
 console.log("检查通过");
 await b.close();

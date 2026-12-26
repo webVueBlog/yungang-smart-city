@@ -160,11 +160,12 @@ const actions = [
   city.orbit,
   city.labels,
   () => document.body.classList.toggle("clean"),
+  () => $("#flows").setAttribute("aria-pressed", String(city.flow())),
 ];
 all("#dock button").forEach(
   (b, i) =>
     (b.onclick = () => {
       actions[i]();
-      if (i >= 3) b.classList.toggle("active");
+      if (i === 4 || i === 5) b.classList.toggle("active");
     }),
 );

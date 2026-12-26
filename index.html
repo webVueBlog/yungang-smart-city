@@ -31,10 +31,25 @@
       <button title="放大"><i data-lucide="plus"></i></button
       ><button title="缩小"><i data-lucide="minus"></i></button
       ><button title="复位视角"><i data-lucide="locate-fixed"></i></button
-      ><button title="自动巡航"><i data-lucide="orbit"></i></button
+      ><button id="tour" title="镜头巡航">
+        <i data-lucide="orbit"></i><span>巡航</span></button
       ><button title="显示或隐藏标注"><i data-lucide="map-pin"></i></button
       ><button title="显示或隐藏面板">
         <i data-lucide="panels-top-left"></i>
+      </button>
+      <button title="显示或隐藏飞线" aria-pressed="true" id="flows">
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.7"
+        >
+          <circle cx="4" cy="17" r="2" />
+          <circle cx="20" cy="8" r="2" />
+          <path d="M4 15Q7 3 18 8M8 18Q12 10 18 12" />
+        </svg>
       </button>
     </div>
     <article hidden></article>

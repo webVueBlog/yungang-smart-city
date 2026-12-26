@@ -492,3 +492,24 @@ article p {
     margin-bottom: 14px;
   }
 }
+#dock #tour {
+  width: 80px;
+  gap: 7px;
+  background: #0b3748;
+  color: #69f9e6;
+}
+#dock #tour.active {
+  background: var(--mint);
+  color: #05253b;
+}
+#flows[aria-pressed="true"] {
+  color: var(--mint);
+}
+@media (max-width: 460px) {
+  #dock button {
+    width: 10.2vw;
+  }
+  #dock #tour {
+    width: 23vw;
+  }
+}

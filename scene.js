@@ -1,3 +1,4 @@
+import { facade, links, water } from "./night.js";
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 
@@ -15,8 +16,57 @@ export function createCity(el, select) {
   controls.maxDistance = 62;
   controls.maxPolarAngle = 1.35;
   controls.minPolarAngle = 0.1;
-  controls.autoRotateSpeed = 0.65;
+  const tourButton = document.querySelector("#tour");
+  let cruising = false,
+    elapsed = 0;
+  const startEye = new T.Vector3(),
+    startAim = new T.Vector3();
+  const track = (points) =>
+    new T.CatmullRomCurve3(
+      points.map((v) => new T.Vector3(...v)),
+      true,
+    );
+  const eye = track([
+    [14, 17, 29],
+    [4, 10, 26],
+    [-12, 9, 23],
+    [-23, 14, 11],
+    [-10, 21, 26],
+    [9, 15, 22],
+    [22, 12, 12],
+    [26, 19, 23],
+  ]);
+  const aim = track([
+    [0, 4.25, 0],
+    [-1, 5.85, 3],
+    [-3, 5.85, 1],
+    [-2, 5.6, 0],
+    [0, 4.95, 1],
+    [2, 5.8, 0],
+    [3, 5.8, -1],
+    [1, 4.85, 0],
+  ]);
+  function tour(on) {
+    cruising = on;
+    tourButton.classList.toggle("active", on);
+    tourButton.setAttribute("aria-pressed", String(on));
+    tourButton.title = on ? "停止巡航" : "镜头巡航";
+    if (on) {
+      elapsed = 0;
+      startEye.copy(cam.position);
+      startAim.copy(controls.target);
+    }
+  }
+  controls.addEventListener("start", () => tour(false));
+  function travel(dt) {
+    elapsed += dt;
+    const phase = (elapsed % 56) / 56,
+      blend = T.MathUtils.smoothstep(elapsed, 0, 2.4);
+    cam.position.lerpVectors(startEye, eye.getPoint(phase), blend);
+    controls.target.lerpVectors(startAim, aim.getPoint(phase), blend);
+  }
   function reset() {
+    tour(false);
     controls.target.set(0, 4.25, 0);
     cam.position.set(14, 17, 29);
     controls.update();
@@ -48,51 +98,8 @@ export function createCity(el, select) {
   }
   block(0, -0.14, 0, 170, 0.2, 170, 0x05142a);
   const mode = { value: 0 };
-  const glass = new T.ShaderMaterial({
-    uniforms: { mode },
-    vertexShader: `
- varying vec3 p,n,size,world;
- varying float id;
- void main(){
- p=position;n=normal;
- size=vec3(instanceMatrix[0].x,instanceMatrix[1].y,instanceMatrix[2].z);
- world=(instanceMatrix*vec4(position,1.)).xyz;
- id=instanceMatrix[3].x*37.+instanceMatrix[3].z*13.;
- gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
- }`,
-    fragmentShader: `
- varying vec3 p,n,size,world;
- varying float id;
- uniform float mode;
- float hash(vec2 a){return fract(sin(dot(a,vec2(12.9898,78.233)))*4375.5453);}
- void main(){
- float side=abs(n.x);
- vec2 q=vec2(side>.5?p.z:p.x,p.y)+.5;
- vec2 dim=vec2(side>.5?size.z:size.x,size.y);
- vec2 uv=q*max(vec2(2.),floor(dim*vec2(10.,7.)));
- float type=fract(id*.347);
- float light=hash(floor(uv)+id);
- float big=step(4.,size.y);
- vec3 neon=mix(vec3(.12,.54,1.),vec3(.22,1.,1.),type);
- if(mode==2.) neon=mix(vec3(.13,.93,.74),vec3(1.,.52,.14),step(.77,type));
- vec3 c=vec3(.025,.102,.21)+neon*(.05+.1*q.y)*(.4+type);
- vec2 cell=fract(uv);
- float lit=step(.54+type*.3,light)*step(.28,cell.x)*step(.43,cell.y);
- c+=mix(neon,vec3(1.,.75,.41),step(.942,light)*step(type,.6))*lit*(.35+.6*light);
- c+=neon*(step(.94,cell.y)*.22+big*step(.9,cell.x)*.22);
- c*=1.-side*.37;
- float border=min(q.x,1.-q.x)*dim.x;
- c+=neon*(.25+.56*big)*max(1.-smoothstep(.003,.024,border),step(size.y-.045,q.y*size.y));
- c+=neon*big*pow(q.y,10.)*.44;
- if(abs(n.y)>.5){
- float edge=min((.5-abs(p.x))*size.x,(.5-abs(p.z))*size.z);
- c=vec3(.048,.16,.29)+neon*(.08+(.3+.6*big)*(1.-smoothstep(.005,.035,edge)));
- }
- if(mode==1.) c*=.47;
- float dist=distance(cameraPosition,world);
- gl_FragColor=vec4(mix(c,vec3(.043,.149,.29),smoothstep(29.,73.,dist)),1.);
- }`,
-  });
+  const time = { value: 0 },
+    glass = facade(mode, time);
   // 共享径向纹理，为楼冠和桥灯添加局部光晕。
   const glowCanvas = document.createElement("canvas");
   glowCanvas.width = glowCanvas.height = 128;
@@ -104,6 +111,7 @@ export function createCity(el, select) {
   ctx.fillStyle = fill;
   ctx.fillRect(0, 0, 128, 128);
   const texture = new T.CanvasTexture(glowCanvas);
+  const beacons = [];
   function glow(x, y, z, color, scale, opacity) {
     const sprite = new T.Sprite(
       new T.SpriteMaterial({
@@ -117,6 +125,7 @@ export function createCity(el, select) {
     sprite.position.set(x, y, z);
     sprite.scale.setScalar(scale);
     scene.add(sprite);
+    if (color === 0xff5231 || color === 0xffce75) beacons.push(sprite);
   }
   function tower(x, z, w, d, h, name) {
     const index = blocks.length;
@@ -129,19 +138,137 @@ export function createCity(el, select) {
       d,
       name: name || "云港大厦 " + String(index + 1).padStart(4, "0"),
     });
-    if (h > 2 && Math.hypot(x, z) < 29)
-      block(x, h + 0.08, z, w * 0.52, 0.16, d * 0.54, 0x164465);
     if (name) {
-      let top = h;
-      for (let i = 1; i <= 3; i++) {
-        const s = 1 - i * 0.21;
-        block(x, top + 0.19, z, w * s, 0.38, d * s, 0x10568e);
-        top += 0.38;
-        block(x, top, z, w * s + 0.03, 0.055, d * s + 0.03, 0x80ffff);
+      // 玻璃塔楼的裙房、竖向龙骨与独立楼冠
+      const tint = index === 1 ? 0xffc575 : 0x89eaff;
+      for (const sign of [-1, 1]) {
+        for (const j of [-1, 1]) {
+          block(
+            x + sign * w * 0.5,
+            h * 0.5,
+            z + j * d * 0.5,
+            0.062,
+            h,
+            0.062,
+            tint,
+          );
+        }
+        for (let j = -2; j <= 2; j++) {
+          block(
+            x + j * w * 0.16,
+            h * 0.5,
+            z + sign * d * 0.5,
+            0.038,
+            h,
+            0.035,
+            0x427599,
+          );
+        }
       }
-      block(x, top + 0.5, z, 0.04, 1, 0.04, 0x8befff);
-      glow(x, top + 0.1, z, 0x20dfff, 5, 0.56);
+      block(x, 0.36, z, w + 0.32, 0.72, d + 0.28, 0x183554);
+      for (let k = 1; k <= 4; k++)
+        block(x, k * 0.18, z, w + 0.35, 0.022, d + 0.31, tint);
+      let top = h;
+      if (index === 0) {
+        for (let k = 0; k < 4; k++) {
+          const width = w * (0.88 - 0.175 * k);
+          block(x, top + 0.16, z, width, 0.32, width * 0.88, 0x184578);
+          for (let j = -2; j <= 2; j++)
+            block(
+              x + j * width * 0.18,
+              top + 0.16,
+              z + width * 0.44,
+              0.022,
+              0.32,
+              0.032,
+              tint,
+            );
+          top += 0.32;
+          block(x, top, z, width + 0.035, 0.042, width * 0.88 + 0.035, tint);
+        }
+        block(x, top + 0.48, z, 0.038, 0.96, 0.038, 0xcfedff);
+        glow(x, top + 0.97, z, 0xff5231, 0.64, 1);
+      } else if (index === 1) {
+        for (const side of [-1, 1]) {
+          block(x + side * w * 0.43, h + 0.44, z, 0.18, 0.88, d, 0x25537a);
+          block(
+            x + side * w * 0.43,
+            h + 0.44,
+            z + d * 0.5,
+            0.08,
+            0.88,
+            0.04,
+            tint,
+          );
+        }
+        block(x, h + 0.9, z, w, 0.09, d, 0x977042);
+        block(x, h + 0.92, z + d * 0.5, w, 0.045, 0.045, tint);
+        for (let k = 0; k < 4; k++)
+          block(x, h + 0.16 + k * 0.15, z, w * 0.63, 0.052, d * 0.69, 0x63889f);
+        top += 0.9;
+      } else {
+        for (let j = 0; j < 9; j++) {
+          const height = 0.25 + j * 0.12;
+          block(
+            x + ((j - 4) * w) / 9,
+            h + height / 2,
+            z,
+            w / 9,
+            height,
+            d,
+            0x21648c,
+          );
+          block(x + ((j - 4) * w) / 9, h + height, z, w / 9, 0.06, d, tint);
+          block(
+            x + ((j - 4) * w) / 9,
+            h + height * 0.5,
+            z + d * 0.5,
+            0.025,
+            height,
+            0.025,
+            0x79cfde,
+          );
+          for (const sign of [-1, 1])
+            block(
+              x + sign * w * 0.5,
+              h + 0.58,
+              z + ((j - 4) * d) / 9,
+              0.025,
+              1.14,
+              0.024,
+              0x6496b8,
+            );
+        }
+        top += 1.21;
+      }
+      glow(x, top - 0.21, z, tint, 4.2, 0.57);
       landmarks.push({ index, pos: new T.Vector3(x, top + 0.65, z) });
+    } else if (Math.hypot(x, z) < 32 && h > 0.45) {
+      const roof = 0x253d53;
+      block(x - w * 0.12, h + 0.068, z, w * 0.51, 0.135, d * 0.42, roof);
+      for (let k = 0; k < 3; k++)
+        block(
+          x + w * 0.27,
+          h + 0.047,
+          z + d * (k - 1) * 0.2,
+          w * 0.15,
+          0.094,
+          d * 0.14,
+          0x3e566a,
+        );
+      if (h > 2.8) {
+        for (let k = 1; k <= 3; k++)
+          block(
+            x,
+            h * k * 0.249,
+            z,
+            w + 0.035,
+            0.028,
+            d + 0.035,
+            k === 3 ? 0x539eba : 0x183452,
+          );
+        block(x, h + 0.22, z, w * 0.29, 0.22, d * 0.26, 0x203650);
+      }
     }
   }
   tower(0, 0, 1.85, 1.65, 9, "云港中心");
@@ -190,22 +317,25 @@ export function createCity(el, select) {
   for (let x = -74; x < 74; x += 0.25) {
     const z = river(x),
       a = -Math.atan(0.506 * Math.cos(0.22 * x));
-    block(x, 0, z, 0.27, 0.04, 4.55, 0x083364);
     for (let s of [-1, 1]) {
-      block(x, 0.04, z + s * 2.3, 0.32, 0.04, 0.08, ice, a);
-      block(x, 0.04, z + s * 2.55, 0.32, 0.04, 0.05, gold, a);
-      for (let i = 0; i < 4; i++)
-        block(
-          x,
-          0.03,
-          z + rand() * 4.4 - 2.2,
-          rand() * 0.35,
-          0.005,
-          0.018,
-          rand() > 0.9 ? 0x3586ac : 0x104778,
-        );
+      block(x, 0.04, z + s * 2.3, 0.32, 0.04, 0.06, ice, a);
+      block(x, 0.04, z + s * 2.55, 0.32, 0.04, 0.045, gold, a);
     }
   }
+  water(scene, time, river);
+  const [center, west, east] = landmarks.map((l) =>
+    l.pos.clone().add(new T.Vector3(0, -0.66, 0)),
+  );
+  const bridgePoint = (x) => new T.Vector3(x, 1.72, river(x) - 1.18);
+  const flows = links(scene, time, mode, [
+    [west, center, 2.1],
+    [center, east, 2.45],
+    [bridgePoint(-5.4), west, 1.9],
+    [east, bridgePoint(5.4), 2.65],
+    [bridgePoint(5.4), center, 2.2],
+    [new T.Vector3(-16, 1, -8), west, 3.1],
+    [east, new T.Vector3(15, 1, -10), 3.8],
+  ]);
   const cables = [];
   const routes = [];
   for (let i = -18; i <= 18; i++) {
@@ -333,13 +463,36 @@ export function createCity(el, select) {
   function frame(ms) {
     requestAnimationFrame(frame);
     if (ms - last < 30) return;
+    if (cruising) travel(Math.min(0.15, (ms - last) * 0.001));
     last = ms;
+    time.value = reduced ? 0 : ms * 0.001;
     controls.update();
+    beacons.forEach(
+      (light, i) =>
+        (light.material.opacity =
+          i === 0
+            ? 0.42 + 0.58 * Math.pow(0.5 + 0.5 * Math.cos(time.value * 4), 4)
+            : 0.77 + 0.21 * Math.sin(time.value * 1.8 + i * 0.3)),
+    );
     if (!reduced || ms === 0) animateCars(ms * 0.001);
     renderer.render(scene, cam);
+    const placed = [];
     pins.forEach(({ b, pos }) => {
       v.copy(pos).project(cam);
-      b.hidden = !visible || Math.abs(v.z) > 1;
+      b.hidden =
+        !visible ||
+        Math.abs(v.z) > 1 ||
+        (cruising && (v.y > 0.56 || Math.abs(v.x) > 0.43));
+      if (
+        cruising &&
+        placed.some(
+          (p) =>
+            Math.abs(p.x - v.x) * el.clientWidth < 220 &&
+            Math.abs(p.y - v.y) * el.clientHeight < 94,
+        )
+      )
+        b.hidden = true;
+      if (!b.hidden) placed.push({ x: v.x, y: v.y });
       b.style.left = (v.x + 1) * 50 + "%";
       b.style.top = (1 - v.y) * 50 + "%";
     });
@@ -348,9 +501,12 @@ export function createCity(el, select) {
   return {
     layer,
     reset,
-    zoom: (s) =>
-      cam.position.sub(controls.target).multiplyScalar(s).add(controls.target),
-    orbit: () => (controls.autoRotate = !controls.autoRotate),
+    zoom: (s) => {
+      tour(false);
+      cam.position.sub(controls.target).multiplyScalar(s).add(controls.target);
+    },
+    orbit: () => tour(!cruising),
+    flow: () => (flows.visible = !flows.visible),
     labels: () => (visible = !visible),
   };
 }
