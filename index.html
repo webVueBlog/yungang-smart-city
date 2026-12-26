@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <title>云港市 · 智慧城市运行中心</title>
+  </head>
+  <body>
+    <main id="map"></main>
+    <header>
+      <strong
+        ><svg viewBox="0 0 44 44" fill="currentColor">
+          <path d="M2 32V15l10-6v29zM16 40V7l10-6v33zM30 32V13l10 6v8z" /></svg
+        >云港市<span>智慧城市运行中心</span></strong
+      >
+      <nav>
+        <button>综合态势</button><button>智慧交通</button
+        ><button>城市能源</button>
+      </nav>
+      <div id="status">
+        <small>模拟数据</small><time></time
+        ><button title="全屏切换" id="full">
+          <i data-lucide="maximize"></i>
+        </button>
+      </div>
+    </header>
+    <aside id="left"></aside>
+    <aside id="right"></aside>
+    <div id="dock">
+      <button title="放大"><i data-lucide="plus"></i></button
+      ><button title="缩小"><i data-lucide="minus"></i></button
+      ><button title="复位视角"><i data-lucide="locate-fixed"></i></button
+      ><button title="自动巡航"><i data-lucide="orbit"></i></button
+      ><button title="显示或隐藏标注"><i data-lucide="map-pin"></i></button
+      ><button title="显示或隐藏面板">
+        <i data-lucide="panels-top-left"></i>
+      </button>
+    </div>
+    <article hidden></article>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>
